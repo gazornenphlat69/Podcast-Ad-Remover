@@ -175,6 +175,12 @@
         <span class="muted small" id="held-count"></span>
       </div>
       <p class="muted small">The AI wasn't sure about these, so they were left in. Cut them (and learn them for next time), or tell it they're not ads.</p>
+      <div class="row-actions" id="held-bar" hidden>
+        <label class="check small"><input type="checkbox" id="held-all"> Select all</label>
+        <span class="muted small" id="held-picked">Nothing selected</span>
+        <button class="btn small primary" id="held-cut-sel" disabled>Cut selected</button>
+        <button class="btn small secondary" id="held-not-sel" disabled>Not an ad (selected)</button>
+      </div>
       <ul class="list" id="held"></ul>
     </div>
     <div class="grid2 wide-left">
