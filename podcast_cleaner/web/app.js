@@ -396,13 +396,18 @@ async function openShow(folder, name) {
 
 /* ================= Found ads ================= */
 let ads = [], held = [];
-let heldPicked = new Set(); // indexes into held that are ticked
+let heldPicked = new Set(); // keys (see heldKey) of the ticked held ads
+let heldShown = "";         // last list drawn, so an unchanged refresh doesn't redraw it
+const heldKey = (h) => `${h.folder}|${h.guid}|${(+h.start).toFixed(1)}-${(+h.end).toFixed(1)}`;
 async function loadAds() {
   const r = await get("found-ads");
   ads = r.recent || [];
   held = r.held || [];
-  heldPicked = new Set();
-  renderHeld();
+  // Keep the ticks for ads that are still waiting; drop the rest.
+  const waiting = new Set(held.map(heldKey));
+  heldPicked = new Set([...heldPicked].filter((k) => waiting.has(k)));
+  const shown = JSON.stringify(held);
+  if (shown !== heldShown) { heldShown = shown; renderHeld(); }
   renderAds();
   const [sp, learned] = await Promise.all([get("sponsors"), get("learned")]);
   $("#sponsors").innerHTML = sp.sponsors.length ? sp.sponsors.slice(0, 60).map((x) => `
@@ -441,8 +446,9 @@ function renderHeld() {
   $("#held-card").hidden = !held.length;
   $("#held-count").textContent = held.length ? `${held.length} waiting` : "";
   $("#held-bar").hidden = !held.length;
+  heldShown = JSON.stringify(held);
   $("#held").innerHTML = held.map((h, i) => `
-    <li><input type="checkbox" data-pick="${i}" ${heldPicked.has(i) ? "checked" : ""} aria-label="Select this possible ad">
+    <li><input type="checkbox" data-pick="${i}" ${heldPicked.has(heldKey(h)) ? "checked" : ""} aria-label="Select this possible ad">
       <div class="grow"><div class="t">${esc(h.label || "Possible ad")} <span class="muted">· ${clock(h.start)}–${clock(h.end)}</span></div>
       <div class="s">${esc(h.podcast)} · ${esc(h.episode)}${h.confidence != null ? ` · ${Math.round(h.confidence * 100)}% sure` : ""}</div>
       ${h.text ? `<div class="s" style="margin-top:4px">“${esc(String(h.text).slice(0, 220))}${String(h.text).length > 220 ? "…" : ""}”</div>` : ""}</div>
@@ -461,24 +467,24 @@ function updateHeldBar() {
   $("#held-not-sel").disabled = !n;
 }
 $("#held-all").onchange = (e) => {
-  heldPicked = e.target.checked ? new Set(held.map((_, i) => i)) : new Set();
+  heldPicked = e.target.checked ? new Set(held.map(heldKey)) : new Set();
   renderHeld();
 };
 $("#held").onchange = (e) => {
   const c = e.target.closest("input[data-pick]");
   if (!c) return;
-  const i = +c.dataset.pick;
-  if (c.checked) heldPicked.add(i); else heldPicked.delete(i);
+  const k = heldKey(held[+c.dataset.pick]);
+  if (c.checked) heldPicked.add(k); else heldPicked.delete(k);
   updateHeldBar();
 };
 async function reviewSelected(verdict) {
-  const picks = [...heldPicked].sort((a, b) => a - b);
-  if (!picks.length) return;
-  const items = picks.map((i) => held[i]);
+  const items = held.filter((h) => heldPicked.has(heldKey(h)));
+  if (!items.length) return;
   $("#held-cut-sel").disabled = $("#held-not-sel").disabled = true;
   try {
     const out = await act("review_held", { items, verdict });
-    held = held.filter((_, i) => !heldPicked.has(i));
+    const done = new Set(items.map(heldKey));
+    held = held.filter((h) => !done.has(heldKey(h)));
     heldPicked = new Set();
     renderHeld();
     if (verdict === "approved") toast("Thanks", out && out[0] ? `${items.length} cut. The episodes will be cut again without them.` : `${items.length} cut. Learned for next time.`);
@@ -505,7 +511,7 @@ $("#held").onclick = async (e) => {
   const item = held[+b.dataset.i];
   const out = await act("review_held", { items: [item], verdict: b.dataset.v });
   held.splice(+b.dataset.i, 1);
-  heldPicked = new Set(); // row indexes shifted, so clear the ticks
+  heldPicked.delete(heldKey(item));
   renderHeld();
   if (b.dataset.v === "approved") toast("Thanks", out && out[0] ? "The episode will be cut again without it." : "Learned for next time.");
 };
