@@ -608,7 +608,7 @@ Excel** on this PC, which writes `ads-export.csv` to your podcasts folder) gives
 each show's episodes, your download choices, Up next order, paused computers, files to clean, review decisions and
 learned ads. The old `.json` files are imported automatically the first time and renamed to `*.json.migrated`
 (delete them once you're happy). The ad history is in it too (see above).
-Back it up by copying the file while the app is closed.
+**Backups.** Each time the app starts, it saves a copy of the database to `database-backups` in your podcasts folder, and keeps the newest 7. The copy is made while the app runs, so you don't need to close it. If the database is found damaged at startup, the app restores the newest good backup and shows a message saying so. The damaged file is kept next to it (named `podcast-cleaner.db.damaged-...`), so nothing is deleted. To keep a copy somewhere else, copy the newest file in `database-backups`.
 
 **Clearer config errors.** Every setting in `config.yaml` is checked when it's read, and mistakes are listed plainly,
 for example `ad_removal.min_confidence: must be a number (you wrote 'high')`.

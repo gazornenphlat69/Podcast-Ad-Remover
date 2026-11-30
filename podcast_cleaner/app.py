@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import pipeline
+from . import db, pipeline
 from .activity import Activity
 from .state import DownloadRequests, peek_state
 from .utils import safe_filename
@@ -537,11 +537,14 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
         log.info("Another engine is already running")
         return 1
     if cfg:
+        db.get(cfg["output_dir"])        # checks the database first (and backs it up, or restores it)
         pipeline.clean_temp(cfg)
     done = threading.Event()
     engine_ref: list = []
     worker = Worker(path, lambda notify=None: engine_ref[0].on_change(notify) if engine_ref else None)
     worker.cfg = cfg
+    if cfg and db.STARTUP_NOTICE:
+        worker.notify(*db.STARTUP_NOTICE)
     engine = api.Engine(worker, None, on_quit=done.set)
     engine_ref.append(engine)
     if paused:

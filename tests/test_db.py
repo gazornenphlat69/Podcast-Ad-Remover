@@ -90,3 +90,44 @@ def test_old_ads_csv_is_imported_and_exported_again(tmp_path):
     assert csv_text.splitlines()[0].startswith("id,processed,podcast") and "Café Show" in csv_text
     log.add_episode("Café Show", "E1", "", [], [], replace=True)      # a redo keeps your "not an ad" rows
     assert {r["sponsor"] for r in log.rows()} == {"Acme", "Beta", "Gamma"}
+
+
+def test_healthy_database_is_backed_up_and_only_the_newest_are_kept(tmp_path):
+    d = db.DB(tmp_path)
+    d.put("name", "before")
+    db.startup_check(tmp_path)                                    # healthy: makes a backup
+    folder = tmp_path / db.BACKUP_FOLDER
+    assert len(list(folder.glob("podcast-cleaner-*.db"))) == 1
+    for i in range(db.KEEP_BACKUPS + 3):                          # plenty of older backups
+        (folder / f"podcast-cleaner-2020-01-01-{i:06d}.db").write_bytes(b"x")
+    db.make_backup(tmp_path)
+    assert len(list(folder.glob("podcast-cleaner-*.db"))) == db.KEEP_BACKUPS
+
+
+def test_damaged_database_is_restored_from_the_newest_good_backup(tmp_path):
+    d = db.DB(tmp_path)
+    d.put("name", "before")
+    db.make_backup(tmp_path)                                      # the good copy
+    d.put("name", "after")                                        # changed after the backup
+    d.conn().close()
+    (tmp_path / db.DB_NAME).write_bytes(b"this is not a database" * 500)
+    db.STARTUP_NOTICE = None
+    db.startup_check(tmp_path)
+    assert db.STARTUP_NOTICE and "restored" in db.STARTUP_NOTICE[0].lower()
+    assert "backup" in db.STARTUP_NOTICE[1] and "damaged" in db.STARTUP_NOTICE[1]
+    assert list(tmp_path.glob("podcast-cleaner.db.damaged-*"))    # the damaged copy is kept, not deleted
+    assert db.DB(tmp_path).get("name") == "before"
+    db.STARTUP_NOTICE = None
+
+
+def test_damaged_database_with_no_backup_starts_empty_and_says_so(tmp_path):
+    d = db.DB(tmp_path)
+    d.put("name", "lost")
+    d.conn().close()                                              # closed normally, as on a clean shutdown
+    (tmp_path / db.DB_NAME).write_bytes(b"this is not a database" * 500)
+    db.STARTUP_NOTICE = None
+    db.startup_check(tmp_path)
+    assert db.STARTUP_NOTICE and "no good backup" in db.STARTUP_NOTICE[1]
+    assert list(tmp_path.glob("podcast-cleaner.db.damaged-*"))
+    assert db.DB(tmp_path).get("name") is None
+    db.STARTUP_NOTICE = None

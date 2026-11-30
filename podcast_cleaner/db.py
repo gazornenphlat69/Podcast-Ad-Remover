@@ -21,9 +21,11 @@ import contextlib
 import json
 import logging
 import os
+import shutil
 import sqlite3
 import sys
 import threading
+from datetime import datetime
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -240,6 +242,102 @@ def _retire(path: Path) -> int:
         return 0
 
 
+# ---------- backups and the startup check ----------
+BACKUP_FOLDER = "database-backups"    # <output_dir>\database-backups
+KEEP_BACKUPS = 7                      # the newest this many are kept; older ones are deleted
+STARTUP_NOTICE: tuple[str, str] | None = None   # (title, message) for the user when a restore happened
+
+
+def _integrity_ok(path: Path) -> bool:
+    """False if the file is damaged. Raises sqlite3.OperationalError if it is only busy or locked."""
+    try:
+        c = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+        try:
+            row = c.execute("PRAGMA integrity_check").fetchone()
+        finally:
+            c.close()
+        return bool(row) and row[0] == "ok"
+    except sqlite3.OperationalError as e:
+        if "locked" in str(e).lower() or "busy" in str(e).lower():
+            raise
+        return False
+    except sqlite3.DatabaseError:
+        return False
+
+
+def _backups(root: Path) -> list[Path]:
+    """Backup files, newest first (the names carry the date and time)."""
+    folder = root / BACKUP_FOLDER
+    return sorted(folder.glob("podcast-cleaner-*.db"), reverse=True) if folder.is_dir() else []
+
+
+def make_backup(root: Path) -> Path:
+    """Copy the live database with SQLite's backup API (safe while the app is running), then keep only the newest few."""
+    src_path = Path(root) / DB_NAME
+    folder = Path(root) / BACKUP_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"podcast-cleaner-{datetime.now():%Y%m%d-%H%M%S}.db"
+    if not dest.exists():
+        src = sqlite3.connect(src_path, timeout=60)
+        try:
+            dst = sqlite3.connect(dest)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+    for old in _backups(Path(root))[KEEP_BACKUPS:]:
+        old.unlink(missing_ok=True)
+    return dest
+
+
+def _move_aside(path: Path, stamp: str) -> Path:
+    """Move the damaged file (and its -wal and -shm side files) out of the way; returns the main file's new name."""
+    kept = path.with_name(f"{path.name}.damaged-{stamp}")
+    for suffix in ("", "-wal", "-shm"):
+        side = path.with_name(path.name + suffix)
+        if side.exists():
+            shutil.move(str(side), str(path.with_name(f"{path.name}.damaged-{stamp}{suffix}")))
+    return kept
+
+
+def startup_check(root: Path) -> None:
+    """Before the database is used: back it up if it's healthy; if it's damaged, restore the newest good backup
+    and say so. The damaged file is kept, never deleted."""
+    global STARTUP_NOTICE
+    root = Path(root)
+    path = root / DB_NAME
+    if not path.exists():
+        return
+    try:
+        healthy = _integrity_ok(path)
+    except sqlite3.OperationalError:
+        log.info("The database is busy, so the startup check is skipped this time")
+        return
+    if healthy:
+        make_backup(root)
+        return
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log.error("The database is damaged. Restoring the newest good backup.")
+    for good in _backups(root):
+        if _integrity_ok(good):
+            _move_aside(path, stamp)
+            shutil.copy2(good, path)
+            when = datetime.strptime(good.stem[len("podcast-cleaner-"):], "%Y%m%d-%H%M%S").strftime("%d %b %Y at %H:%M")
+            STARTUP_NOTICE = ("Database restored from a backup",
+                              f"The app's database was damaged, so it was restored from the backup made on {when}. "
+                              "Anything changed after that is not in it. The damaged copy is kept in the output folder "
+                              f"as {path.name}.damaged-{stamp}.")
+            log.warning(STARTUP_NOTICE[1])
+            return
+    _move_aside(path, stamp)
+    STARTUP_NOTICE = ("Database was damaged",
+                      "The app's database was damaged and there is no good backup, so the app starts with an empty "
+                      f"database. The damaged copy is kept in the output folder as {path.name}.damaged-{stamp}.")
+    log.error(STARTUP_NOTICE[1])
+
+
 _dbs: dict[str, DB] = {}
 _dbs_lock = threading.Lock()
 
@@ -251,6 +349,10 @@ def get(output_dir) -> DB:
     with _dbs_lock:
         db = _dbs.get(k)
         if db is None or not db.path.exists():
+            try:
+                startup_check(root)
+            except Exception:  # noqa: BLE001 - a failed check must never stop the app from starting
+                log.exception("The database startup check failed")
             db = _dbs[k] = DB(root)
         return db
 
