@@ -1,7 +1,7 @@
 """Learn when each podcast usually publishes, and only check its feed around those times.
 
 Learned from the publish dates of the episodes in the feed itself (so it works from the first check,
-no waiting to collect history) and saved in the show's .podcast-state.json under "schedule".
+no waiting to collect history) and saved in the database (podcast-cleaner.db) with the show's record, under "schedule".
 
 A show is checked when ANY of these is true:
   - smart checking is off (globally or for the show), or there's too little / too irregular history

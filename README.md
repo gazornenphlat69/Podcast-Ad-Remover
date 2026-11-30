@@ -204,7 +204,6 @@ in the file name only. Episodes already processed keep their names until re-anal
   The Daily\
     10-08-26 - Episode title.mp3      ← ad-free, chapters + artwork embedded
     10-07-26 - Previous episode.mp3
-    .podcast-state.json                 ← which episodes are done/skipped/failed
     transcripts\                        ← every episode's .vtt + .transcript.txt (archive)
     assets\                             ← only the most recent episode's files
       10-08-26 - Episode title.vtt
@@ -233,13 +232,14 @@ icon → **Choose episodes** → the show → an episode → **Download** or **S
 - An undecided episode just stays in the list (the newest 15 per show are shown).
 
 From a terminal: `python -m podcast_cleaner list` shows the choices; `get 3 7` / `get all` downloads,
-`skip 4` / `skip all` skips. Choices are kept in `<output_dir>\.download-requests.json` until the next check applies them.
-To un-skip an episode, delete its entry from the show's `.podcast-state.json`; it reappears after the next check.
+`skip 4` / `skip all` skips. Choices are kept in the app's database (`<output_dir>\podcast-cleaner.db`) until the next check applies them.
+To un-skip an episode, open the show's **Episodes…** on the Podcasts tab, find the skipped episode and click **Get**. It's queued for download straight away.
 
 ### Episode tracking
 - The first time a podcast is seen, only the newest `initial_episodes` are processed; the back catalogue is marked *skipped* (otherwise you'd download years of episodes).
-- To reprocess an episode, delete its entry from `.podcast-state.json` (or delete the file to start that podcast over).
-- Failed episodes are retried on later checks up to `max_retries` times; the error is saved in the state file and log.
+- To reprocess episodes, open the show's **Re-process episodes…** on the Podcasts tab, tick the cleaned episodes, and click **Re-process next** or **Re-process later**. They're downloaded, transcribed and checked again with your current settings.
+- The app's memory (each show's episodes, your download choices, sponsors heard, schedule) is in one database: `<output_dir>\podcast-cleaner.db`. Older `.podcast-state.json` files were imported the first time and renamed `*.json.migrated`; you can delete those backups.
+- Failed episodes are retried on later checks up to `max_retries` times; the error is saved in the database and log.
 - If Ollama isn't running and `ollama.required: true`, episodes are **postponed** (not marked failed).
 
 ### Subscribe from your phone (feed server)
@@ -292,7 +292,7 @@ Everything below except sponsor memory can also be set in the window (**Ad rules
 - **Which model**: an *instruct* model of about 7-14B works best (e.g. qwen2.5:7b, llama3.1:8b, gemma4:12b,
   qwen2.5:14b); try a few with **AI > Test AI models** on episodes whose ads you've checked.
 - **Ads with no code or web address**: the built-in prompt includes an example of a host-read pitch with no "brought to you by", URL or code (a named product, several benefits told to the listener, interrupting the conversation). The AI marks these with a medium confidence (0.5-0.7), so **Cut only when at least … sure** and **Hold for review** decide whether they're cut or held for you to check.
-- **Sponsor memory** (`ollama.remember_sponsors`): sponsors of ads that were removed are saved in each podcast's `.podcast-state.json` (with a count and last-seen date), and the most recent `max_known_sponsors` are named in the prompt for future episodes. Delete a name there if it was a false positive.
+- **Sponsor memory** (`ollama.remember_sponsors`): sponsors of ads that were removed are saved for each podcast in the database (with a count and last-seen date), and the most recent `max_known_sponsors` are named in the prompt for future episodes. You can see them under **Found Ads > Sponsors found**. The app has no button to delete a name yet; a false positive stops being named once newer sponsors push it off that list.
 - **Known sponsors** per podcast: `sponsors: [BetterHelp, Squarespace]` in its config entry.
 - **Crossfade** (`output.crossfade_ms`, default 40): set `0` for hard cuts.
 - **Volume** (`output.normalize`, on by default; Settings > Volume): every cleaned episode is brought to the podcast

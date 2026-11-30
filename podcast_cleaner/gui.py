@@ -504,7 +504,7 @@ class MainWindow(ExtraMixin):
                 result = "Re-analyzed"
             rows.append((r["time"], r["podcast"], r["title"], result, detail, tag,
                          r.get("folder", ""), r.get("guid", "")))
-        # plus history saved in each podcast's state file (survives restarts)
+        # plus history saved in the database (survives restarts)
         if self.cfg:
             for p in self.cfg["podcasts"]:
                 folder = self._folder(p["name"])
