@@ -642,6 +642,8 @@ class Tools:
         elif kind == "held":
             from . import review
             folder, guid = _q(query, "folder"), _q(query, "guid")
+            if not folder or safe_filename(folder, 80) != folder:    # only names the app itself makes
+                raise Problem("No such podcast")
             s0, e0 = float(_q(query, "start", "0")), float(_q(query, "end", "0"))
             length = min(e0 - s0 + 6, 75)
             kept = review.load_bundle(self.cfg["output_dir"], folder, guid)

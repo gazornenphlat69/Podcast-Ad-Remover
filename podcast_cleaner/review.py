@@ -36,7 +36,13 @@ def item_id(item: dict) -> str:
 
 # ---------- kept originals ----------
 def bundle_dir(output_dir: Path, folder: str, guid: str) -> Path:
-    return Path(output_dir) / ORIGINALS / folder / hashlib.sha1(guid.encode("utf-8")).hexdigest()[:16]
+    """The folder holding one episode's kept originals. The show name is cleaned the same way the show's
+    own folder was named, and the result must stay inside the originals folder (no '..' tricks)."""
+    base = (Path(output_dir) / ORIGINALS).resolve()
+    d = (base / safe_filename(folder, 80) / hashlib.sha1(guid.encode("utf-8")).hexdigest()[:16]).resolve()
+    if not d.is_relative_to(base):
+        raise ValueError("that folder is outside the kept originals")
+    return d
 
 
 def save_bundle(output_dir: Path, folder: str, guid: str, original: Path, data: dict) -> None:

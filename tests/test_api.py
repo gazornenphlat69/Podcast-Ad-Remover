@@ -330,3 +330,13 @@ def test_other_devices_cannot_quit_or_clean_files(engine, from_other_device):
     time.sleep(0.5)
     assert quit_called == []
 
+
+
+def test_clip_refuses_folder_names_that_leave_the_output_folder(engine):
+    e, base, cfg = engine
+    import urllib.error
+    import urllib.request
+    url = f"{base}/api/clip?kind=held&folder=..%2F..%2Fsecret&guid=g1&start=0&end=5"
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(url, timeout=30)
+    assert err.value.code == 400

@@ -259,3 +259,13 @@ def test_finalize_ads_reports_too_long_and_trusts_you_and_the_feed():
     assert [a["label"] for a in kept] == ["Yours", "Feed"]
     assert [(a["start"], a["end"], a["label"]) for a in long] == [(100, 500, "A; B")]
     assert [a["label"] for a in finalize_ads(ads, acfg, 3000.0)] == ["Yours", "Feed"]      # the list is optional
+
+
+def test_kept_originals_folder_cannot_leave_the_output_folder(tmp_path):
+    from podcast_cleaner import review
+    base = (tmp_path / review.ORIGINALS).resolve()
+    ok = review.bundle_dir(tmp_path, "The Daily", "ep-1")
+    assert ok.is_relative_to(base) and ok.parent.name == "The Daily"
+    for bad in ("../../secret", "..", "/etc", "a/../../b"):
+        d = review.bundle_dir(tmp_path, bad, "ep-1")          # cleaned to a harmless name...
+        assert d.is_relative_to(base)                          # ...and still inside the originals folder
