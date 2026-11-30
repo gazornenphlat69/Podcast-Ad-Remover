@@ -148,3 +148,27 @@ def test_transcribing_and_ad_finding_are_independent(server, make_cfg, audio, st
     assert all(e["status"] == "done" and e["ads_removed"] == 1 for e in st.values())
     folder = Path(cfg["output_dir"]) / "Test Show"
     assert len(list(folder.glob("*.mp3"))) == 3            # each episode's file written (one show, one at a time)
+
+
+def test_transcription_address_rules():
+    from podcast_cleaner import whisperpool as wp
+    assert wp.norm_url("192.168.1.20", "speaches") == "http://192.168.1.20:8000"
+    assert wp.norm_url("http://192.168.1.20", "whispercpp") == "http://192.168.1.20:8080"
+    assert wp.norm_url("https://transcribe.example.com", "speaches") == "https://transcribe.example.com"
+
+
+def test_transcription_server_token_is_sent_as_a_bearer_header(server):
+    from podcast_cleaner import whisperpool as wp
+    seen = {}
+
+    def models(req):
+        seen["auth"] = req.headers.get("Authorization")
+        req.send_response(200)
+        req.send_header("Content-Type", "application/json")
+        req.end_headers()
+        req.wfile.write(b'{"data": []}')
+    srv = server({"/v1/models": models})
+    wp.check(srv.url, "speaches", token="s3cret")
+    assert seen["auth"] == "Bearer s3cret"
+    wp.check(srv.url, "speaches")
+    assert seen["auth"] is None                          # no token saved: nothing is sent

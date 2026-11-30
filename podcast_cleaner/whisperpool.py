@@ -50,12 +50,20 @@ SPEACHES_MODELS = {
 
 
 def norm_url(url: str, kind: str) -> str:
+    """Full address of a transcription server. Plain addresses get http:// and the server's usual port;
+    an https:// address (usually behind a proxy on the standard port) gets no port added."""
     url = str(url).strip().rstrip("/")
     if "://" not in url:
         url = "http://" + url
-    if urlparse(url).port is None:
+    parts = urlparse(url)
+    if parts.port is None and parts.scheme != "https":
         url += f":{KINDS.get(kind, KINDS['speaches'])['port']}"
     return url
+
+
+def auth_headers(token: str) -> dict:
+    """The optional access token of a transcription server (transcription.servers[].token)."""
+    return {"Authorization": f"Bearer {token}"} if token else {}
 
 
 def host(url: str) -> str:
@@ -68,6 +76,7 @@ class Transcriber:
     name: str
     kind: str = LOCAL            # local | speaches | whispercpp
     model: str = ""
+    token: str = ""              # optional access token the server asks for
     busy: bool = False
     rest_until: float = 0.0
     problem: str = ""
@@ -97,7 +106,7 @@ def servers_from_config(cfg: dict) -> list[Transcriber]:
             continue
         url = norm_url(e["url"], kind)
         out.append(Transcriber(url=url, name=str(e.get("name") or host(url)), kind=kind,
-                               model=str(e.get("model") or "")))
+                               model=str(e.get("model") or ""), token=str(e.get("token") or "")))
     return out
 
 
@@ -235,19 +244,19 @@ def speaches_model(m: Transcriber, wcfg: dict) -> str:
 _have_models: set[tuple[str, str]] = set()
 
 
-def ensure_model(url: str, model: str, timeout: float = 1800) -> None:
+def ensure_model(url: str, model: str, timeout: float = 1800, token: str = "") -> None:
     """speaches only transcribes with models it has downloaded: ask it to download this one if it hasn't
     (POST /v1/models/<id>, what speaches-cli model download does)."""
     if (url, model) in _have_models:
         return
     try:
-        r = requests.get(f"{url}/v1/models", timeout=10)
+        r = requests.get(f"{url}/v1/models", timeout=10, headers=auth_headers(token))
         have = {m.get("id") for m in (r.json().get("data") or [])} if r.ok else set()
     except (requests.RequestException, ValueError):
         have = set()
     if model not in have:
         log.info("Asking %s to download the Whisper model %s (first time only)", url, model)
-        r = requests.post(f"{url}/v1/models/{model}", timeout=(15, timeout))
+        r = requests.post(f"{url}/v1/models/{model}", timeout=(15, timeout), headers=auth_headers(token))
         if r.status_code >= 400 and r.status_code != 409:
             raise RuntimeError(f"couldn't download {model} there ({r.status_code}: {r.text[:150]}) - on that PC run: "
                                f"uvx speaches-cli model download {model}")
@@ -270,16 +279,17 @@ def transcribe_remote(m: Transcriber, src: Path, duration: float, wcfg: dict, ff
                         if language:
                             data["language"] = language
                         r = requests.post(f"{m.url}/inference", files={"file": (audio.name, f, "audio/wav")},
-                                          data=data, timeout=(15, max(900.0, duration * 3)))
+                                          data=data, timeout=(15, max(900.0, duration * 3)),
+                                          headers=auth_headers(m.token))
                     else:
-                        ensure_model(m.url, speaches_model(m, wcfg))
+                        ensure_model(m.url, speaches_model(m, wcfg), token=m.token)
                         data = {"model": speaches_model(m, wcfg), "response_format": "verbose_json",
                                 "timestamp_granularities[]": "segment"}
                         if language:
                             data["language"] = language
                         r = requests.post(f"{m.url}/v1/audio/transcriptions",
                                           files={"file": (audio.name, f, "audio/mpeg")}, data=data,
-                                          timeout=(15, max(900.0, duration * 3)))
+                                          timeout=(15, max(900.0, duration * 3)), headers=auth_headers(m.token))
                 if r.status_code >= 400:
                     raise RuntimeError(f"{r.status_code}: {r.text[:200]}")
                 result["segments"] = _segments(r.json())
@@ -298,13 +308,13 @@ def transcribe_remote(m: Transcriber, src: Path, duration: float, wcfg: dict, ff
         return result["segments"]
 
 
-def check(url: str, kind: str, wcfg: dict | None = None, model: str = "") -> str:
+def check(url: str, kind: str, wcfg: dict | None = None, model: str = "", token: str = "") -> str:
     """A line for the Transcription tab: reachable, and has the model?"""
     try:
         if kind == "whispercpp":
-            r = requests.get(url + "/", timeout=5)
+            r = requests.get(url + "/", timeout=5, headers=auth_headers(token))
             return "ready" if r.status_code < 500 else f"answered {r.status_code}"
-        r = requests.get(url + "/v1/models", timeout=5)
+        r = requests.get(url + "/v1/models", timeout=5, headers=auth_headers(token))
         r.raise_for_status()
         have = {m.get("id") for m in (r.json().get("data") or [])}
         want = speaches_model(Transcriber(url=url, name="", kind=kind, model=model), wcfg or {})

@@ -306,6 +306,14 @@ class AIMixin:
         return {"this_pc": tc.get("this_pc", "always"), "machines": rows,
                 "kinds": {k: v["label"] for k, v in wp.KINDS.items()}}
 
+    def _token_for(self, url: str) -> str:
+        """The access token saved for one transcription server (never sent to the web pages)."""
+        from . import whisperpool as wp
+        for e in self._tservers():
+            if isinstance(e, dict) and wp.norm_url(e.get("url", ""), "whispercpp" if str(e.get("kind", "")).startswith("whisper") else "speaches") == url:
+                return str(e.get("token") or "")
+        return ""
+
     def do_transcriber_add(self, a) -> dict:
         from . import whisperpool as wp
         kind = "whispercpp" if a.get("kind") == "whispercpp" else "speaches"
@@ -351,7 +359,8 @@ class AIMixin:
             self._machine_status["w:" + r["url"]] = "checking..."
 
         def one(r):
-            self._machine_status["w:" + r["url"]] = wp.check(r["url"], r["kind"], wcfg, r["model"])
+            self._machine_status["w:" + r["url"]] = wp.check(r["url"], r["kind"], wcfg, r["model"],
+                                                             token=self._token_for(r["url"]))
         for r in rows:
             threading.Thread(target=one, args=(r,), daemon=True).start()
         return {"ok": True}

@@ -62,6 +62,7 @@ transcription:
   #  - {url: 192.168.1.20, name: Gaming PC, kind: speaches}       # speaches (faster-whisper), port 8000
   #  - {url: 192.168.1.30, name: Laptop, kind: whispercpp}        # whisper.cpp's whisper-server, port 8080
   #  - {url: 192.168.1.40, kind: speaches, model: Systran/faster-whisper-large-v3, enabled: false}
+  #  - {url: https://transcribe.example.com, kind: speaches, token: "paste-the-token-here"}  # https, and a token if the server asks
 
 whisper_cpp:
   exe: ""                  # blank = .\whisper.cpp\whisper-cli.exe, or give the full path

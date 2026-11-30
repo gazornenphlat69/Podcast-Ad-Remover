@@ -600,6 +600,14 @@ and its episode goes to another one, in the end this PC. "This PC transcribes": 
 never (then only if none of the others can be reached). Pause/Resume works like the AI computers. Setup steps for both
 kinds are under "How to set up another computer" in the tab. These computers only transcribe; the AI is set in the AI tab.
 
+**Network trust and remote access.** The app assumes it runs on a home network you trust. Feeds, the web pages and the
+transcription and AI computers talk plain HTTP on that network, so anyone on it who can reach those ports could use
+them, and audio and transcripts cross the network unencrypted. To use the feeds or the pages away from home, the
+recommended route is a private tunnel such as [Tailscale](https://tailscale.com), not opening the port to the internet.
+Two optional protections exist: a feed/API token in the address (`server.token`), and an access token for a transcription
+computer (`transcription.servers[].token`, sent as `Authorization: Bearer ...`; the web pages never show it). A computer
+can also be reached over `https://` (give the full address; the app then adds no port).
+
 **Re-process episodes.** Podcasts > a show's ⋯ menu > Re-process episodes (or Episodes): tick episodes, or "all
 cleaned", and choose **Re-process next** (they go to the front of Up next) or **Re-process later** (they wait behind
 new episodes - best for a whole show). Each is downloaded, transcribed and checked again with your current
