@@ -410,18 +410,26 @@ def unwrap_tracking(url: str) -> list[str]:
 STALL_SECONDS = 120.0     # an episode download with no data for this long is given up (download.stall_seconds)
 
 
+class EpisodeTooLarge(requests.RequestException):
+    """The episode is bigger than download.max_episode_mb, so the download is stopped."""
+
+
 def download(url: str, dest, session: requests.Session, should_continue=lambda: True,
-             skip_trackers: bool = True, headers: dict | None = None) -> str:
+             skip_trackers: bool = True, headers: dict | None = None, max_bytes: int = 0) -> str:
     """Download url to dest. Returns the address that worked.
 
     With skip_trackers, the real host inside a tracking-prefix chain is tried first (more private,
     and works when tracking domains are blocked on the network); if that fails, the next addresses
-    in the chain, and finally the original link, are tried."""
+    in the chain, and finally the original link, are tried.
+    max_bytes (0 = no limit) stops a download that gets bigger than that, so a broken or hostile
+    server can't fill the disk."""
     inner = unwrap_tracking(url)
     candidates = (inner + [url]) if skip_trackers else ([url] + inner)
     candidates = list(dict.fromkeys(candidates))
     tmp = dest.with_suffix(dest.suffix + ".part")
     errors = []
+    too_big = (f"the episode is bigger than the {max_bytes // (1024 * 1024)} MB limit "
+               "(download.max_episode_mb) - skipped")
     for i, candidate in enumerate(candidates):
         try:
             with session.get(candidate, stream=True, timeout=(30, 90),
@@ -431,15 +439,22 @@ def download(url: str, dest, session: requests.Session, should_continue=lambda: 
                 ctype = r.headers.get("Content-Type", "")
                 if ctype.startswith("text/html"):
                     raise requests.HTTPError(f"got a web page ({ctype}), not audio")
+                declared = r.headers.get("Content-Length", "")
+                if max_bytes and declared.isdigit() and int(declared) > max_bytes:
+                    raise EpisodeTooLarge(too_big)
                 # Read the bytes as sent: a mislabelled "gzip" audio file would otherwise fail to decode.
                 encoded = r.headers.get("Content-Encoding", "").lower() not in ("", "identity")
                 chunks = r.raw.stream(64 * 1024, decode_content=False) if encoded else r.iter_content(64 * 1024)
+                written = 0
                 with open(tmp, "wb") as f:
                     try:
                         for chunk in chunks:
                             dog.tick()
                             if not should_continue():
                                 raise Cancelled()
+                            written += len(chunk)
+                            if max_bytes and written > max_bytes:
+                                raise EpisodeTooLarge(too_big)
                             f.write(chunk)
                     except (requests.RequestException, OSError) as e:
                         if dog.fired:

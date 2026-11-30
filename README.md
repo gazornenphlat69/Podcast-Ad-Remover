@@ -516,6 +516,8 @@ Nothing the app downloads can hang it:
   and tried again at the next check.
 - **Episode downloads**: one that gets no data for `download.stall_seconds` (default 120) is cut off and retried
   at the next check.
+- **Episode size limit**: an episode bigger than `download.max_episode_mb` (default 2048 MB) is not downloaded and is
+  skipped with a note in the log. Set `0` for no limit.
 - **Small files** (publisher chapters, transcripts, artwork, iTunes search) get 30 seconds in all.
 - **Reading a feed** happens in a separate helper process. On some feeds the feed library can get stuck in a
   way that freezes the whole app (the window, every time limit, even the log). Now only the helper is stuck: it's

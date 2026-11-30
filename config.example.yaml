@@ -317,6 +317,9 @@ download:
   feed_timeout_seconds: 60
   # An episode download that gets no data for this long is given up (tried again at the next check).
   stall_seconds: 120
+  # An episode bigger than this many megabytes is not downloaded (a broken or hostile server can't fill the
+  # disk). 2048 = 2 GB, which fits even very long episodes. 0 = no limit.
+  max_episode_mb: 2048
   # If the app stays on the same step this many minutes while working, it writes where it is stuck into
   # the log (look for "Nothing has changed for"). 0 = off.
   hang_report_minutes: 10

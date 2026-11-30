@@ -86,8 +86,10 @@ def prepare_episode(cfg: dict, job: Job, session, hooks: Hooks, pool=None, wpool
         if job.podcast.get("local"):                 # a file on this PC (Clean files...)
             shutil.copyfile(ep.audio_url, original)
         else:
+            dl = cfg.get("download") or {}
             feeds.download(ep.audio_url, original, session, hooks.should_continue,
-                           skip_trackers=bool(cfg.get("download", {}).get("skip_trackers", True)))
+                           skip_trackers=bool(dl.get("skip_trackers", True)),
+                           max_bytes=int(float(dl.get("max_episode_mb", 2048) or 0) * 1024 * 1024))
         duration = media.probe_duration(ffprobe, original)
         log.info("Duration %s", fmt_duration(duration))
 

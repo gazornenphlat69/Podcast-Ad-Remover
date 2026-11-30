@@ -326,6 +326,35 @@ def test_stalled_download_is_given_up(server, tmp_path):
         feeds.STALL_SECONDS = old
 
 
+def test_episode_over_the_size_limit_is_not_kept(server, tmp_path):
+    from podcast_cleaner import feeds
+    body = b"x" * (3 * 1024 * 1024)
+
+    def sized(req):                      # says how big it is
+        req.send_response(200)
+        req.send_header("Content-Type", "audio/mpeg")
+        req.send_header("Content-Length", str(len(body)))
+        req.end_headers()
+        req.wfile.write(body)
+
+    def unsized(req):                    # doesn't say: the limit has to be counted as the bytes arrive
+        req.send_response(200)
+        req.send_header("Content-Type", "audio/mpeg")
+        req.end_headers()
+        req.wfile.write(body)
+    srv = server({"/big.mp3": sized, "/unsized.mp3": unsized})
+    session = feeds.make_session()
+    limit = 1024 * 1024                  # 1 MB limit, 3 MB episodes
+    for name in ("big", "unsized"):
+        dest = tmp_path / f"{name}.mp3"
+        with pytest.raises(RuntimeError, match="bigger than the 1 MB limit"):
+            feeds.download(f"{srv.url}/{name}.mp3", dest, session, skip_trackers=False, max_bytes=limit)
+        assert not dest.exists() and not (tmp_path / f"{name}.mp3.part").exists()   # nothing left behind
+    ok = tmp_path / "ok.mp3"
+    feeds.download(f"{srv.url}/big.mp3", ok, session, skip_trackers=False, max_bytes=0)   # 0 = no limit
+    assert ok.stat().st_size == len(body)
+
+
 # ---------------------------------------------------------------- the worker: paused start, Start now
 def test_paused_start_fills_up_next_and_start_now_runs_only_the_pick(server, make_cfg, audio, stub_ai, fake_whisper):
     from podcast_cleaner import app

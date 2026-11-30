@@ -135,7 +135,8 @@ DEFAULTS: dict = {
         "fallback_interval_minutes": 10,
         "publisher_ads": "combine",
     },
-    "download": {"skip_trackers": True, "feed_timeout_seconds": 60, "stall_seconds": 120, "hang_report_minutes": 10},
+    "download": {"skip_trackers": True, "feed_timeout_seconds": 60, "stall_seconds": 120, "hang_report_minutes": 10,
+                 "max_episode_mb": 2048},
     "server": {
         "enabled": True,
         "host": "0.0.0.0",
