@@ -28,6 +28,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
+
+from . import __version__ as APP_VERSION
 from datetime import datetime
 from pathlib import Path
 
@@ -121,6 +123,8 @@ class Engine:
             "stop_after_current": w.stop_after_current, "next_check": w.next_check,
             "last_result": w.last_result, "requests_waiting": w.requests_waiting,
             "config_ok": w.cfg is not None,
+            "config_problem": getattr(w, "config_problem", "") or "",
+            "version": APP_VERSION,
             "feeds_url": fs.base_url() if fs and fs.httpd and (w.cfg or {}).get("server", {}).get("enabled") else "",
             "feeds_url_local": fs.base_url(local=True) if fs and fs.httpd else "",
             "paused_computers": sorted(w.paused_computers()) if w.cfg else [],
@@ -511,6 +515,7 @@ class RemoteWorker:
         self.activity = RemoteActivity(self)
         self.feed_server = RemoteFeedServer(self)
         self.connected = False
+        self.notice = None                # (title, message) when the engine running is another version
         self.restart = restart            # called when the engine stopped answering (starts a new one)
         self._failures = 0
         self._last_restart = 0.0
@@ -545,6 +550,10 @@ class RemoteWorker:
             return
         self._failures = 0
         self.connected = True
+        if first and st.get("version") and st["version"] != APP_VERSION:
+            self.notice = ("An older copy is still running",
+                           f"Podcast Cleaner {st['version']} is running in the background, but this is {APP_VERSION}. "
+                           "Right-click the tray icon, choose Quit, then open Podcast Cleaner again.")
         changed = (st.get("engine") or {}).get("changed") != (self._status.get("engine") or {}).get("changed")
         notes = st.get("notes") or []
         self._status = st

@@ -127,6 +127,8 @@ def run(cfg_path: Path, cfg: dict | None, base: str, engine_started: bool, pause
                               restart=lambda: api.start_engine(cfg_path, base, paused=False))
     if paused and not engine_started and not worker.paused:
         worker.toggle_pause()
+    if getattr(worker, "notice", None):            # an older engine is still running: say so, with the fix
+        on_change(notify=worker.notice)
 
     js = DesktopApi()
     webview.settings["ALLOW_DOWNLOADS"] = True

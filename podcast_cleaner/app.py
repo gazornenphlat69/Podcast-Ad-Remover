@@ -78,6 +78,7 @@ class Worker(threading.Thread):
         self.busy = False
         self.state = "idle"
         self.status = "Starting..."
+        self.config_problem = ""          # plain words for the page when the settings file can't be read
         self.only_keys: set | None = None      # Start now while paused: just these
         self._pause_after = False
         self.preview_wanted = False            # paused: look for new episodes to fill Up next, nothing else
@@ -527,10 +528,12 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
     from .server import FeedServer
     path = config_path(cfg_file)
     _create_config_if_missing(path, open_editor=False)
+    config_error = ""
     try:
         cfg = load_config(path)
     except ConfigError as e:
         cfg = None
+        config_error = str(e)
         print(f"Config error: {e}", file=sys.stderr)
     setup_logging(cfg, console=console)
     if not single_instance("PodcastAdCleanerEngine"):
@@ -543,6 +546,10 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
     engine_ref: list = []
     worker = Worker(path, lambda notify=None: engine_ref[0].on_change(notify) if engine_ref else None)
     worker.cfg = cfg
+    if config_error:
+        worker.config_problem = (f"The settings file ({path.name}) has a problem and the app can't start its work: "
+                                 f"{config_error}. Fix that line (or open the file from Settings), then quit and "
+                                 "start Podcast Cleaner again.")
     if cfg and db.STARTUP_NOTICE:
         worker.notify(*db.STARTUP_NOTICE)
     engine = api.Engine(worker, None, on_quit=done.set)

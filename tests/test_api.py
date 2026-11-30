@@ -340,3 +340,29 @@ def test_clip_refuses_folder_names_that_leave_the_output_folder(engine):
     with pytest.raises(urllib.error.HTTPError) as err:
         urllib.request.urlopen(url, timeout=30)
     assert err.value.code == 400
+
+
+def test_status_reports_version_and_a_config_problem_in_plain_words(engine):
+    from podcast_cleaner import __version__
+    e, base, cfg = engine
+    st = api.call(base, "/api/status")
+    assert st["version"] == __version__ and st["config_problem"] == ""
+    e.worker.config_problem = "The settings file (config.yaml) has a problem: bad line."
+    assert "bad line" in api.call(base, "/api/status")["config_problem"]
+
+
+def test_window_warns_when_an_older_engine_is_still_running(engine, monkeypatch):
+    e, base, cfg = engine
+    orig = api.Engine.status
+    monkeypatch.setattr(api.Engine, "status", lambda self, since=0: {**orig(self, since), "version": "0.0.1-old"})
+    rw = api.RemoteWorker(base, __import__("pathlib").Path(cfg["_path"]), poll=60)
+    try:
+        assert rw.notice and "older copy" in rw.notice[0] and "Quit" in rw.notice[1]
+    finally:
+        rw._stop.set()
+    monkeypatch.undo()
+    rw2 = api.RemoteWorker(base, __import__("pathlib").Path(cfg["_path"]), poll=60)
+    try:
+        assert rw2.notice is None                             # same version: no warning
+    finally:
+        rw2._stop.set()

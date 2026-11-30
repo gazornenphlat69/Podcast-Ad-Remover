@@ -84,13 +84,19 @@ async function openOnPC(what, extra = {}) {
 
 /* ================= status (every page) ================= */
 let status = {}, seenNote = -1, changed = null;
+let unreachableTold = false;   // the "can't reach" help is shown once, not every second
 async function poll() {
   let st;
   try { st = await get(`status?since=${Math.max(seenNote, 0)}`); }
   catch (e) {
     setPill("error", "Can't reach Podcast Cleaner");
+    if (!unreachableTold) {
+      unreachableTold = true;
+      toast("Can't reach Podcast Cleaner", "The background part isn't answering. If you just updated the app, quit the old copy from the tray icon (right-click it, then Quit) and open Podcast Cleaner again. If it still fails, restart the PC and look at the Log tab.");
+    }
     return;
   }
+  unreachableTold = false;
   const first = seenNote < 0;
   for (const n of st.notes || []) {
     if (!first) toast(n.title, n.message);
@@ -144,7 +150,7 @@ function renderNow(st) {
     let sub = a.checking ? `Looking at ${a.checking}…` : "";
     if (!sub && st.next_check && !st.paused) sub = `Next check at ${new Date(st.next_check).toTimeString().slice(0, 5)}`;
     if (!sub && st.paused) sub = "Nothing new starts until you press Resume (or Start now on an episode).";
-    if (!st.config_ok) sub = st.status;
+    if (!st.config_ok) sub = st.config_problem || st.status;
     $("#now-sub").textContent = sub;
     $("#now-also").innerHTML = "";
   }
