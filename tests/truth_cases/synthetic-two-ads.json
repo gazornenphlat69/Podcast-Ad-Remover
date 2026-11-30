@@ -1,0 +1,4 @@
+{"name": "Synthetic - two ads (made up, not a real episode)",
+ "duration": 1800,
+ "ads": [{"start": 300, "end": 360, "kind": "sponsor"}, {"start": 1000, "end": 1040, "kind": "host-read"}],
+ "note": "Invented for the tests: checks the scoring, not the AI."}

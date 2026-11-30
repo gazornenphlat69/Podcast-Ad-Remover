@@ -650,6 +650,8 @@ They cover:
 - the model test with several computers, and phone notifications
 - the window: tab order, Shift-select in Up next, the AI tab, saving settings
 
+**Ground-truth cases** (`tests/truth_cases`): each JSON file is a real episode with its real ad times. `podcast_cleaner/truth.py` scores how much of the ad time was cut, and how much was cut wrongly. The folder ships with one invented example; add your own labelled episodes there to measure a change to the ad prompt against them.
+
 Double-click **Run Tests.bat**, or run `.venv\Scripts\python -m pytest`. It takes about 3 minutes and ends with
 a "passed" line giving the number of checks that passed, or names what failed. `Run Tests.bat -m "not gui"` skips the window tests, since the window flashes up
 briefly while they run. The audio tests need ffmpeg on the PATH and are skipped without it.
