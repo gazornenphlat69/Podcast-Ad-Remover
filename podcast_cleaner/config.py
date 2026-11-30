@@ -113,6 +113,7 @@ DEFAULTS: dict = {
         "padding_seconds": 0.0,
         "use_rss_ad_chapters": True,
         "min_confidence": 0.6,
+        "ai_alone_min_confidence": 0.85,
         "self_promo_is_ad": False,
         "extend_with_cues": True,
         "refine_boundaries": False,

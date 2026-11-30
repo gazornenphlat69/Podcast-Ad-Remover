@@ -218,6 +218,10 @@ ad_removal:
   # The AI rates how sure it is about each ad; less sure than this and it's left in (and listed in the
   # episode's report.txt).
   min_confidence: 0.6
+  # An ad only the AI found is held for you, not cut, when the AI is less sure than this and nothing else agrees
+  # (the publisher's chapters, a learned read, or a part that differed on a second download). 0.85 = most ads
+  # the AI is unsure of are checked by you first. Set 0 to cut every AI ad above min_confidence, as before.
+  ai_alone_min_confidence: 0.85
   # Add each ad's lead-in ("brought to you by") and its way back ("now back to the show") - no AI needed.
   extend_with_cues: true
   # Ask the AI a second time, per ad, exactly where it starts and ends (one more request per ad - fine with

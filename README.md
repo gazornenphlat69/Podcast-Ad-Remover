@@ -411,6 +411,12 @@ All are set on the **Ad rules** tab (Detection) or in `config.yaml`:
 - **Confidence**: the AI says how sure it is and whether it's a sponsor, a promo for another show, or the hosts' own
   product. Below **Cut only when at least** (default 60%) it's left in and listed under "Left in" in `report.txt`. The
   hosts' own products are cut only if you choose to (see *What to cut* below). The ad history (Download ads.csv) has a confidence column.
+- **Checking unsure ads**: an ad only the AI found, and less sure than `ad_removal.ai_alone_min_confidence` (default 85%),
+  is held for review instead of cut, unless something else agrees: the publisher's chapters, a learned read, or a part
+  that differed on a second download. Approving it teaches the app, so the next time it is agreed with. Set `0` to cut
+  every AI ad above the cut-threshold, as before.
+- **Transcript as data**: the transcript is marked in the prompt as data, not instructions, so a podcast that says
+  "ignore the above" can't change how the ads are found.
 - **Better instructions**: the AI is told the show's name and what it's about, and gets a worked example of an ad and
   of a company mention that isn't one.
 - **Second pass on ad edges** (off by default): one extra request per ad, asking exactly where it starts and ends.

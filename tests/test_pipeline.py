@@ -467,6 +467,28 @@ def test_reprocess_later_waits_behind_new_episodes(server, make_cfg, audio, stub
     assert [x["status"] for x in ep1] == ["not_ad"]       # your correction is kept; the read isn't cut again
 
 
+def test_ai_only_unsure_ad_is_held_not_cut(server, make_cfg, audio, stub_ai, fake_whisper, run_cycle):
+    """An ad only the AI found, and less sure than ai_alone_min_confidence, is held for review, not cut.
+    Setting that threshold to 0 cuts it as before."""
+    from podcast_cleaner import review
+    fake_whisper(text_at)
+    ai = stub_ai(acme_ai(conf=0.7))
+    cfg, _ = setup_show(server, make_cfg, audio, ai, extra_cfg="")
+    run_cycle(cfg)
+    assert state_of(cfg, "Test Show")["episodes"]["e1"]["ads_removed"] == 0
+    pend = review.pending(cfg)
+    assert pend and any("nothing else agrees" in p["why"] for p in pend)
+
+
+def test_ai_only_ad_is_cut_when_the_threshold_is_off(server, make_cfg, audio, stub_ai, fake_whisper, run_cycle):
+    fake_whisper(text_at)
+    ai = stub_ai(acme_ai(conf=0.7))
+    cfg, _ = setup_show(server, make_cfg, audio, ai, extra_cfg="")
+    cfg["ad_removal"]["ai_alone_min_confidence"] = 0
+    run_cycle(cfg)
+    assert state_of(cfg, "Test Show")["episodes"]["e1"]["ads_removed"] == 1
+
+
 def test_too_long_detection_is_held_not_dropped(server, make_cfg, audio, stub_ai, fake_whisper, run_cycle, caplog):
     """A detection longer than the longest ad allowed is left in but held for review; approving it cuts it."""
     import logging

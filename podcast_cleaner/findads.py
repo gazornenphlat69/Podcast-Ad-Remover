@@ -179,6 +179,20 @@ def _find_ads(cfg, job, prep, session, ollama_ok, hooks, pool, step, gaps, notes
         if review_on and a["confidence"] >= review_min:
             _hold(held, {"start": a["start"], "end": a["end"], "label": a["label"], "confidence": a["confidence"],
                          "why": f"AI {a['confidence'] * 100:.0f}% sure ({a.get('kind') or 'ad'})"})
+    # an ad only the AI found, and not very sure of, is held for you unless something else agrees: the
+    # publisher's chapters, a learned read, or a part that differed on a second download
+    alone_min = float(acfg.get("ai_alone_min_confidence", 0.85))
+    agreeing = list(learned_ads) + list(pub_ads or []) + list(prep.diff_regions or [])
+    alone = [a for a in ai_ads if a.get("confidence", 1.0) < alone_min
+             and not any(overlap(a["start"], a["end"], e["start"], e["end"]) > 0 for e in agreeing)]
+    for a in alone:
+        log.info("  not cut - only the AI found it and it is %.0f%% sure: %s-%s %s", a["confidence"] * 100,
+                 fmt_hms(a["start"]), fmt_hms(a["end"]), a["label"])
+        if review_on:
+            _hold(held, {"start": a["start"], "end": a["end"], "label": a["label"], "confidence": a["confidence"],
+                         "why": f"AI {a['confidence'] * 100:.0f}% sure and nothing else agrees"})
+    alone_ids = {id(a) for a in alone}
+    ai_ads = [a for a in ai_ads if id(a) not in alone_ids]
     # the lead-in and way back that models tend to leave behind
     if acfg.get("extend_with_cues", True) and segments:
         ai_ads = cues.extend(ai_ads, segments)
