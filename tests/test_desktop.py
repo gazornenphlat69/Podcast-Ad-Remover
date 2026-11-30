@@ -70,6 +70,8 @@ def fake_webview(monkeypatch):
     return seen
 
 
+@pytest.mark.skipif(os.environ.get("PYSTRAY_BACKEND") == "dummy",
+                    reason="needs a real tray icon; the headless (dummy) tray backend can't run it")
 def test_web_window_with_separate_engine(fake_webview, make_cfg, monkeypatch):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))

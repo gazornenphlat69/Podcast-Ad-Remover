@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    name: Tests on Linux (no window)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYSTRAY_BACKEND: dummy          # no tray icon on a server
+      PODCAST_CLEANER_UI: classic     # the window tests need a display; skipped with -m "not gui"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg (the audio tests need it)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -m "not gui"
