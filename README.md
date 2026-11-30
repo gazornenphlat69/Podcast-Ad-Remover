@@ -613,7 +613,7 @@ for example `ad_removal.min_confidence: must be a number (you wrote 'high')`.
 
 ## Tests
 
-The `tests` folder has 67 automatic checks that run the real program against stand-ins, so nothing real is
+The `tests` folder has automatic checks that run the real program against stand-ins, so nothing real is
 downloaded or sent anywhere:
 - a pretend podcast feed and audio files, served on this PC
 - a stand-in Ollama that answers with known ads, or misbehaves on purpose (broken answers, slow answers)
@@ -635,7 +635,7 @@ They cover:
 - the window: tab order, Shift-select in Up next, the AI tab, saving settings
 
 Double-click **Run Tests.bat**, or run `.venv\Scripts\python -m pytest`. It takes about 3 minutes and ends with
-"67 passed", or names what failed. `Run Tests.bat -m "not gui"` skips the window tests, since the window flashes up
+a "passed" line giving the number of checks that passed, or names what failed. `Run Tests.bat -m "not gui"` skips the window tests, since the window flashes up
 briefly while they run. The audio tests need ffmpeg on the PATH and are skipped without it.
 
 ## Single .exe build
