@@ -184,6 +184,12 @@ def cut_ads(ffmpeg: str, src: Path, dst: Path, ads: list[dict], bitrate: str,
             graph.append(f"[{prev}][p{i}]acrossfade=d={fade:.3f}:c1=tri:c2=tri[{out}]")
             prev = out
         graph = ";".join(graph)
+    elif ads and pieces:
+        # keep the pieces between the ads and join them (atrim + concat, the same method as the other cuts).
+        # This replaces aselect on time, which newer ffmpeg builds don't always evaluate the same way.
+        parts = [f"[0:a:0]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[p{i}]" for i, (a, b) in enumerate(pieces)]
+        labels = "".join(f"[p{i}]" for i in range(len(pieces)))
+        graph = ";".join(parts) + f";{labels}concat=n={len(pieces)}:v=0:a=1[cut]"
     elif ads:
         expr = "+".join(f"between(t,{a['start']:.3f},{a['end']:.3f})" for a in ads)
         graph = f"[0:a:0]aselect='not({expr})',asetpts=N/SR/TB[cut]"
