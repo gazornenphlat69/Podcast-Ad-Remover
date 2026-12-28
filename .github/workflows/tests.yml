@@ -11,7 +11,6 @@ jobs:
     timeout-minutes: 30
     env:
       PYSTRAY_BACKEND: dummy          # no tray icon on a server
-      PODCAST_CLEANER_UI: classic     # the window tests need a display; skipped with -m "not gui"
     steps:
       - uses: actions/checkout@v4
 
