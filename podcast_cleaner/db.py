@@ -251,9 +251,9 @@ STARTUP_NOTICE: tuple[str, str] | None = None   # (title, message) for the user 
 def _integrity_ok(path: Path) -> bool:
     """False if the file is damaged. Raises sqlite3.OperationalError if it is only busy or locked.
 
-    quick_check, not integrity_check: the full check also verifies every index against its table,
-    which took 94 s on a 49 MB database on a network drive (quick_check: 0.4 s) - longer than the
-    tray waits for the engine to start, so the app fell back to running without the web pages."""
+    quick_check, not integrity_check: the full check also verifies every index against its table.
+    Either scan is slow on a network drive (49 MB database: integrity_check 94 s, quick_check
+    79 s cold), so the engine runs this in the background after it starts serving."""
     try:
         c = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
         try:
