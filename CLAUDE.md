@@ -36,7 +36,6 @@ podcast_cleaner/
   adlog.py         the ad history (table ads; was ads.csv, imported once); export_csv() for Excel
   config.py        DEFAULTS and load_config; settings_model.py checks config.yaml with pydantic
   configedit.py    edits config.yaml keeping comments (ruamel)
-  gui.py, gui_extra.py, theme.py   the older Tkinter window (fallback: tray --classic)
 tests/             pytest suite (stand-in servers, fake Whisper, synthetic audio)
 build.ps1          PyInstaller one-file build; build-whisper-vulkan.ps1 builds whisper.cpp with Vulkan
 ```
@@ -46,8 +45,8 @@ build.ps1          PyInstaller one-file build; build-whisper-vulkan.ps1 builds w
   on `server.port` (default 8585).
 - The **desktop window** starts the engine if needed and talks to it only through the API. The window and a phone
   browser show the same pages (`/app/`).
-- `PODCAST_CLEANER_ENGINE=inprocess` runs everything in one process; `PODCAST_CLEANER_UI=classic` (or `--classic`)
-  uses the Tkinter window.
+- `PODCAST_CLEANER_ENGINE=inprocess` runs everything in one process; then there is no desktop window,
+  because the web pages aren't served - the app runs in the tray only.
 - Who may use the API: this PC always, the home network when `server.token` is empty, otherwise only with the token
   in the path.
   - Every POST needs the header `X-Podcast-Cleaner: 1`.
@@ -59,13 +58,11 @@ build.ps1          PyInstaller one-file build; build-whisper-vulkan.ps1 builds w
 ```
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest                      # whole suite (~3-4 min); needs ffmpeg on PATH
-python -m pytest -m "not gui"         # without the Tkinter window tests
 python -m podcast_cleaner engine --console     # engine only, log in the console
 python -m podcast_cleaner tray --paused        # the app, starting paused
 ```
-- On Linux, run the gui tests with a virtual display (e.g. `Xvfb :97` and `DISPLAY=:97`).
-- `tests/conftest.py` sets `PODCAST_CLEANER_FEED_HELPER=0`, `PODCAST_CLEANER_ENGINE=inprocess` and
-  `PODCAST_CLEANER_UI=classic`. Tests that need the separate engine or the web window set them back themselves.
+- `tests/conftest.py` sets `PODCAST_CLEANER_FEED_HELPER=0` and `PODCAST_CLEANER_ENGINE=inprocess`.
+  Tests that need the separate engine set it back themselves.
 
 ## Conventions
 - Add new settings to `config.DEFAULTS`; they're then checked automatically.

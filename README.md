@@ -583,8 +583,9 @@ Activity, Podcasts (add, edit, search, OPML, clean files), Choose Episodes, Brow
 Listen, sponsors, learned-ad sharing), Stats, AI (service, computers, Test AI models), Settings and Log.
 On a phone, the bottom bar has Activity, Podcasts and Found Ads, and More for the rest.
 A few things only work from the PC itself: opening folders and files, Clean files, Start with Windows, and quitting the engine. Settings can be changed from any device on your network.
-The window needs Microsoft Edge WebView2, which Windows 10 and 11 already have. If it can't open, the older window is
-used instead; to choose the older window yourself, start with `python -m podcast_cleaner tray --classic`.
+The window needs Microsoft Edge WebView2, which Windows 10 and 11 already have. If it can't open
+(pywebview or WebView2 missing), the app keeps running in the tray — right-click the icon for Check now,
+Pause, and the rest, or open the pages in a browser at the address above.
 Who can open the pages: this PC always; other devices on your home network when `server.token` is empty. With a token
 set, use `http://<this PC>:8585/<token>/app/`. Don't forward the port to the internet without a token.
 With `server.enabled: false` the engine still runs, but only this PC can reach it (no feeds, no phone pages).
@@ -648,13 +649,13 @@ They cover:
 - stuck feeds and stalled downloads
 - cut tones and their timing, and loudness
 - the model test with several computers, and phone notifications
-- the window: tab order, Shift-select in Up next, the AI tab, saving settings
+- the desktop window: opening the web pages, the X button hiding to the tray, tray-only when pywebview is missing
 
 **Ground-truth cases** (`tests/truth_cases`): each JSON file is a real episode with its real ad times. `podcast_cleaner/truth.py` scores how much of the ad time was cut, and how much was cut wrongly. The folder ships with one invented example; add your own labelled episodes there to measure a change to the ad prompt against them.
 
 Double-click **Run Tests.bat**, or run `.venv\Scripts\python -m pytest`. It takes about 3 minutes and ends with
-a "passed" line giving the number of checks that passed, or names what failed. `Run Tests.bat -m "not gui"` skips the window tests, since the window flashes up
-briefly while they run. The audio tests need ffmpeg on the PATH and are skipped without it.
+a "passed" line giving the number of checks that passed, or names what failed. The audio tests need ffmpeg on the
+PATH and are skipped without it.
 
 ## Single .exe build
 On a PC where `install.ps1` has been run:

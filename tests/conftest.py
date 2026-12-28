@@ -26,9 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 # feeds are read in the app's own process during tests (the helper process is tested on its own)
 os.environ.setdefault("PODCAST_CLEANER_FEED_HELPER", "0")
-# the window tests run the engine inside the window (test_api.py tests the separate engine)
+# the engine runs inside the test process by default (tests that need the separate engine set it back)
 os.environ.setdefault("PODCAST_CLEANER_ENGINE", "inprocess")
-os.environ.setdefault("PODCAST_CLEANER_UI", "classic")        # test_desktop.py tests the web window
 
 FFMPEG = shutil.which("ffmpeg")
 needs_ffmpeg = pytest.mark.skipif(not (FFMPEG and shutil.which("ffprobe")), reason="ffmpeg/ffprobe not installed")
