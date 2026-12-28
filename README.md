@@ -584,8 +584,8 @@ Listen, sponsors, learned-ad sharing), Stats, AI (service, computers, Test AI mo
 On a phone, the bottom bar has Activity, Podcasts and Found Ads, and More for the rest.
 A few things only work from the PC itself: opening folders and files, Clean files, Start with Windows, and quitting the engine. Settings can be changed from any device on your network.
 The window needs Microsoft Edge WebView2, which Windows 10 and 11 already have. If it can't open
-(pywebview or WebView2 missing), the app keeps running in the tray — right-click the icon for Check now,
-Pause, and the rest, or open the pages in a browser at the address above.
+(pywebview or WebView2 missing), the app keeps running in the tray — right-click the icon and choose
+Open in browser (or Check now, Pause, and the rest).
 Who can open the pages: this PC always; other devices on your home network when `server.token` is empty. With a token
 set, use `http://<this PC>:8585/<token>/app/`. Don't forward the port to the internet without a token.
 With `server.enabled: false` the engine still runs, but only this PC can reach it (no feeds, no phone pages).

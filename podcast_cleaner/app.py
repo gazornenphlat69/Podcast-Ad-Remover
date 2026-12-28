@@ -690,6 +690,10 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
         if feed_server.httpd:
             open_path_url(feed_server.base_url(local=True))
 
+    def open_browser(_i, _it):
+        if remote:
+            open_path_url(remote + "/app/")
+
     def output_dir():
         return (worker.cfg or {}).get("output_dir")
 
@@ -775,6 +779,7 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
              checked=lambda _: worker.stop_after_current, visible=lambda _: worker.busy),
         Item("Choose episodes", Menu(episode_menu), visible=lambda _: bool(manual_shows())),
         Menu.SEPARATOR,
+        Item("Open in browser", open_browser, visible=lambda _: bool(remote)),
         Item("Open podcasts folder", open_output),
         Item("Open feed page (subscribe on phone)", open_feeds, visible=lambda _: feed_server.httpd is not None),
         Item("Edit config.yaml", lambda i, it: open_path(path)),
