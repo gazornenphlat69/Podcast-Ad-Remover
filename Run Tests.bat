@@ -1,6 +1,5 @@
 @echo off
-REM Runs every test (about 3 minutes). The app window flashes up briefly for the window tests.
-REM Without the window tests:   Run Tests.bat -m "not gui"
+REM Runs every test (about 3 minutes).
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo Run install.ps1 first.

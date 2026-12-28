@@ -1,8 +1,8 @@
 """The desktop window: the same web pages you open on your phone, shown in a window of its own (pywebview, which
 uses Edge WebView2 on Windows), plus the tray icon. The engine runs in its own process (see app.run_engine).
 
-If pywebview isn't installed, or the engine can't be started, the older Tkinter window is used instead
-(python -m podcast_cleaner tray --classic forces it)."""
+If pywebview isn't installed, or the window can't be started, there is no window: the app keeps running in the
+tray icon only. Open the pages in a browser instead."""
 from __future__ import annotations
 
 import logging
@@ -68,8 +68,7 @@ def watch_window(window, report: Path, every: float = 5.0, limit: float = 15.0, 
 
 
 def available() -> bool:
-    if os.environ.get("PODCAST_CLEANER_UI", "").lower() == "classic":
-        return False
+    """True when the desktop window can be used (pywebview installed)."""
     try:
         import webview  # noqa: F401
         return True
@@ -96,8 +95,13 @@ class DesktopApi:
 
 def run(cfg_path: Path, cfg: dict | None, base: str, engine_started: bool, paused: bool, minimized: bool,
         first_run: bool) -> int:
+    try:
+        import webview
+    except ImportError:
+        raise RuntimeError("pywebview is not installed, so the desktop window can't open "
+                           "(pip install pywebview). The app keeps running in the tray; "
+                           "open the pages in a browser instead.") from None
     import pystray
-    import webview
     from pystray import Menu, MenuItem as Item
 
     from . import api

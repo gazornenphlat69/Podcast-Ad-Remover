@@ -78,7 +78,6 @@ def test_web_window_with_separate_engine(fake_webview, make_cfg, monkeypatch):
     port = s.getsockname()[1]
     s.close()
     monkeypatch.setenv("PODCAST_CLEANER_ENGINE", "process")
-    monkeypatch.setenv("PODCAST_CLEANER_UI", "web")
     cfg = make_cfg(f"server: {{port: {port}, host: 127.0.0.1}}\ncheck_on_startup: false")
     from podcast_cleaner import app
     app.run_tray(cfg["_path"])
@@ -89,6 +88,58 @@ def test_web_window_with_separate_engine(fake_webview, make_cfg, monkeypatch):
     assert b"Podcast Cleaner" in seen["page"]
     assert seen["window"].destroyed                                     # quit at the end...
     for _ in range(50):                                                 # ...and the engine went with it
+        if not api.ping(f"http://127.0.0.1:{port}", 0.5):
+            break
+        time.sleep(0.2)
+    assert not api.ping(f"http://127.0.0.1:{port}", 0.5)
+
+
+def test_available_needs_webview(monkeypatch):
+    """available() is True only when pywebview can be imported."""
+    from podcast_cleaner import desktop
+    monkeypatch.setitem(sys.modules, "webview", None)
+    assert desktop.available() is False
+    monkeypatch.setitem(sys.modules, "webview", types.SimpleNamespace())
+    assert desktop.available() is True
+
+
+def test_run_raises_without_webview(monkeypatch, tmp_path):
+    """No pywebview: run() fails with a plain-words error instead of opening another window."""
+    from podcast_cleaner import desktop
+    monkeypatch.setitem(sys.modules, "webview", None)
+    with pytest.raises(RuntimeError, match="pywebview is not installed"):
+        desktop.run(tmp_path / "config.yaml", None, "http://127.0.0.1:8585", False, False, False, False)
+
+
+def test_no_webview_means_tray_only(make_cfg, monkeypatch):
+    """pywebview missing: no window, no crash - the app runs in the tray only, and the log says why."""
+    monkeypatch.setitem(sys.modules, "webview", None)     # `import webview` fails
+    monkeypatch.setenv("PODCAST_CLEANER_ENGINE", "process")
+    monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
+    import pystray
+    for m in ("_update_menu", "_update_icon", "_update_title", "_show", "_hide"):
+        monkeypatch.setattr(pystray.Icon, m, lambda self: None, raising=False)
+    monkeypatch.setattr(pystray.Icon, "run", lambda self, setup=None: setup(self) if setup else None,
+                        raising=False)
+    monkeypatch.setattr(os, "_exit", lambda c: None)
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    cfg = make_cfg(f"server: {{port: {port}, host: 127.0.0.1}}\ncheck_on_startup: false")
+    from podcast_cleaner import app
+    app.run_tray(cfg["_path"])
+    # run_tray replaces the root log handlers (setup_logging), which strips pytest's log capture,
+    # so read the log files it wrote instead
+    from pathlib import Path
+    logged = ""
+    for name in ("podcast-cleaner-window.log", Path(cfg["log_file"]).name):
+        p = Path(cfg["log_file"]).with_name(name)
+        if p.exists():
+            logged += p.read_text(encoding="utf-8", errors="replace")
+    assert "pywebview is not installed" in logged
+    assert "tray icon only" in logged
+    for _ in range(50):                                   # the engine went away with the tray app
         if not api.ping(f"http://127.0.0.1:{port}", 0.5):
             break
         time.sleep(0.2)

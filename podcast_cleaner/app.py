@@ -499,14 +499,6 @@ def _create_config_if_missing(path: Path, open_editor: bool = True) -> bool:
     return False
 
 
-def _gui_available() -> bool:
-    try:
-        import tkinter  # noqa: F401
-        return True
-    except Exception:
-        return False
-
-
 def engine_mode() -> str:
     """'process' (default): the engine runs in its own process and the window talks to it over the web API.
     'inprocess': the old way, everything in one process (set PODCAST_CLEANER_ENGINE=inprocess)."""
@@ -581,13 +573,9 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
 def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool = True,
              paused: bool = False) -> int:
     """paused: open with processing paused (nothing is checked or downloaded until you press Resume)."""
-    import queue as queue_mod
-
     import pystray
     from pystray import Menu, MenuItem as Item
 
-    use_gui = use_gui and _gui_available()
-    ui_queue: queue_mod.Queue = queue_mod.Queue()  # tray thread -> GUI thread
     path = config_path(cfg_file)
     first_run = _create_config_if_missing(path, open_editor=not use_gui)
     try:
@@ -613,7 +601,7 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
         if engine_proc or api.ping(base):
             remote = base
         else:
-            log.warning("Running the engine inside the window instead")
+            log.warning("Running the engine inside this process instead")
     if remote:
         # this process only shows things: its own small log, so two processes never rotate the same file
         if cfg:
@@ -623,17 +611,40 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
         pipeline.clean_temp(cfg)
     log.info("Tray app started (config: %s, engine %s)", path, "separate" if remote else "inside")
 
-    # the window: the web pages in a desktop window (or the classic Tkinter one)
-    from . import desktop
-    if remote and use_gui and desktop.available():
-        try:
-            desktop.run(path, cfg, remote, engine_proc is not None, paused, minimized, first_run)
-        except Exception:  # noqa: BLE001 - e.g. WebView2 missing: fall back to the classic window
-            log.exception("The web window couldn't open - using the classic window")
+    # the window: the web pages in a desktop window; if it can't open, the tray icon only
+    window_opened = False
+    if remote and use_gui:
+        from . import desktop
+        if desktop.available():
+            try:
+                desktop.run(path, cfg, remote, engine_proc is not None, paused, minimized, first_run)
+            except Exception:  # noqa: BLE001 - e.g. WebView2 missing: tray icon only
+                log.exception("The web window couldn't open - continuing with the tray icon only. "
+                              "Open the pages in a browser instead.")
+            else:
+                window_opened = True
+                logging.shutdown()
+                os._exit(0)
+                return 0
         else:
-            logging.shutdown()
-            os._exit(0)
-            return 0
+            log.error("The web window can't open: pywebview is not installed "
+                      "(pip install pywebview) - continuing with the tray icon only. "
+                      "Open the pages in a browser instead.")
+    elif use_gui:
+        # no separate engine, so the web pages aren't served and there is no window to show
+        if engine_mode() == "inprocess":
+            log.info("No desktop window: the engine runs inside this process "
+                     "(PODCAST_CLEANER_ENGINE=inprocess) - continuing with the tray icon only.")
+        else:
+            log.warning("No desktop window: the engine didn't start - continuing with the tray icon only.")
+    if use_gui and not window_opened and first_run:
+        # the config was made but not opened yet (a window would have shown it): open it instead
+        try:
+            open_path(path)
+        except Exception:  # noqa: BLE001 - the tray menu has Edit config.yaml instead
+            pass
+    if not window_opened:
+        use_gui = False
 
     icon = pystray.Icon("PodcastAdCleaner", make_icon("idle"), "Podcast Ad Cleaner")
     lock = threading.Lock()
@@ -695,13 +706,7 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
     def quit_app(_i=None, _it=None):
         log.info("Quit requested")
         worker.stop()
-        if use_gui:
-            ui_queue.put("quit")
-        else:
-            icon.stop()
-
-    def show_window(_i=None, _it=None):
-        ui_queue.put("show")
+        icon.stop()
 
     # ---- "Choose episodes" submenu for shows with auto_download: false ----
     def manual_shows() -> list[dict]:
@@ -761,7 +766,6 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
         return items
 
     icon.menu = Menu(
-        Item("Open Podcast Cleaner", show_window, default=True, visible=use_gui),
         Item(lambda _: worker.status[:80], None, enabled=False),
         Menu.SEPARATOR,
         Item("Check now", lambda i, it: worker.check_now(), default=not use_gui,
@@ -784,35 +788,12 @@ def run_tray(cfg_file: str | None = None, minimized: bool = False, use_gui: bool
         if first_run:
             worker.paused = True
             worker.status = "Paused - add your podcasts, then choose Check now"
-            on_change(notify=("Welcome", "Add your podcasts, then choose Check now."
-                              if use_gui else
-                              "config.yaml was created and opened. Add your podcasts, "
+            on_change(notify=("Welcome", "config.yaml was created and opened. Add your podcasts, "
                               "save it, then right-click the tray icon and choose Check now."))
         if not remote:
             worker.start()
 
-    if use_gui:
-        import tkinter as tk
-
-        from .gui import Controller, MainWindow
-        root = tk.Tk()
-        controller = Controller(worker=worker, feed_server=feed_server, cfg_path=path,
-                                quit=quit_app, notify=lambda t, m: on_change(notify=(t, m)))
-        window = MainWindow(root, controller, ui_queue, first_run=first_run)
-        if minimized and not first_run:
-            root.withdraw()
-        icon.run_detached(setup=setup)
-        try:
-            root.mainloop()
-        finally:
-            worker.stop()
-            try:
-                icon.stop()
-            except Exception:
-                pass
-        del window
-    else:
-        icon.run(setup=setup)
+    icon.run(setup=setup)
 
     if remote:
         worker.stop()                  # quits the engine as well (the tray's Quit means the whole app)

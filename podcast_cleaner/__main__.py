@@ -182,7 +182,6 @@ def main(argv=None) -> int:
     t.add_argument("--minimized", action="store_true", help="start hidden in the tray (used at Windows startup)")
     t.add_argument("--no-gui", action="store_true", help="tray icon only, no window")
     t.add_argument("--paused", action="store_true", help="open with processing paused (press Resume to start)")
-    t.add_argument("--classic", action="store_true", help="use the older Tkinter window instead of the web pages")
     e = sub.add_parser("engine", help="run only the engine (no window): feeds, cleaning, web API and web pages")
     e.add_argument("--paused", action="store_true", help="start with processing paused")
     e.add_argument("--console", action="store_true", help="also print the log here")
@@ -199,9 +198,6 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if getattr(args, "classic", False):
-            import os
-            os.environ["PODCAST_CLEANER_UI"] = "classic"
         if args.cmd in (None, "tray"):
             return run_tray(args.config, minimized=getattr(args, "minimized", False),
                             use_gui=not getattr(args, "no_gui", False),
