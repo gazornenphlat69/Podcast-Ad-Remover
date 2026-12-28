@@ -531,9 +531,6 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
     if not single_instance("PodcastAdCleanerEngine"):
         log.info("Another engine is already running")
         return 1
-    if cfg:
-        db.get(cfg["output_dir"])        # checks the database first (and backs it up, or restores it)
-        pipeline.clean_temp(cfg)
     done = threading.Event()
     engine_ref: list = []
     worker = Worker(path, lambda notify=None: engine_ref[0].on_change(notify) if engine_ref else None)
@@ -542,8 +539,6 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
         worker.config_problem = (f"The settings file ({path.name}) has a problem and the app can't start its work: "
                                  f"{config_error}. Fix that line (or open the file from Settings), then quit and "
                                  "start Podcast Cleaner again.")
-    if cfg and db.STARTUP_NOTICE:
-        worker.notify(*db.STARTUP_NOTICE)
     engine = api.Engine(worker, None, on_quit=done.set)
     engine_ref.append(engine)
     if paused:
@@ -556,7 +551,25 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
                   "using server.port?")
         return 3
     log.info("Engine started (config: %s, pid %d)", path, os.getpid())
-    worker.start()
+
+    def prepare() -> None:
+        # The database check + backup scans/copies the whole database, which on a network
+        # drive took ~80 s cold - longer than the tray waits for the engine to answer, so
+        # the app fell back to tray-only with no window or browser pages. Serve first, check
+        # in the background, and only then start processing (a restore must not race the work).
+        try:
+            if cfg:
+                if not paused and not config_error:
+                    worker.set_status("Checking the database...")
+                db.get(cfg["output_dir"])    # checks the database (and backs it up, or restores it)
+                pipeline.clean_temp(cfg)
+                if db.STARTUP_NOTICE:
+                    worker.notify(*db.STARTUP_NOTICE)
+        finally:
+            if not done.is_set():
+                worker.start()
+
+    threading.Thread(target=prepare, daemon=True, name="startup-check").start()
     try:
         while not done.wait(0.5):
             pass
@@ -565,7 +578,8 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
     log.info("Engine stopping")
     worker.stop()
     feed_server.stop()
-    worker.join(timeout=5)
+    if worker.ident is not None:
+        worker.join(timeout=5)
     logging.shutdown()
     os._exit(0)
 
