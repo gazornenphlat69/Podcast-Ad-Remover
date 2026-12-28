@@ -112,15 +112,20 @@ def test_run_raises_without_webview(monkeypatch, tmp_path):
 
 
 def test_no_webview_means_tray_only(make_cfg, monkeypatch):
-    """pywebview missing: no window, no crash - the app runs in the tray only, and the log says why."""
+    """pywebview missing: no window, no crash - the app runs in the tray only, the log says why,
+    and the tray menu still offers the pages in a browser."""
     monkeypatch.setitem(sys.modules, "webview", None)     # `import webview` fails
     monkeypatch.setenv("PODCAST_CLEANER_ENGINE", "process")
     monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
     import pystray
     for m in ("_update_menu", "_update_icon", "_update_title", "_show", "_hide"):
         monkeypatch.setattr(pystray.Icon, m, lambda self: None, raising=False)
-    monkeypatch.setattr(pystray.Icon, "run", lambda self, setup=None: setup(self) if setup else None,
-                        raising=False)
+    menu_labels = []
+
+    def fake_run(self, setup=None):
+        menu_labels.extend(str(item) for item in self.menu)
+        return setup(self) if setup else None
+    monkeypatch.setattr(pystray.Icon, "run", fake_run, raising=False)
     monkeypatch.setattr(os, "_exit", lambda c: None)
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -139,6 +144,7 @@ def test_no_webview_means_tray_only(make_cfg, monkeypatch):
             logged += p.read_text(encoding="utf-8", errors="replace")
     assert "pywebview is not installed" in logged
     assert "tray icon only" in logged
+    assert "Open in browser" in menu_labels
     for _ in range(50):                                   # the engine went away with the tray app
         if not api.ping(f"http://127.0.0.1:{port}", 0.5):
             break
