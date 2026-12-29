@@ -127,7 +127,9 @@ class Engine:
             "version": APP_VERSION,
             "feeds_url": fs.base_url() if fs and fs.httpd and (w.cfg or {}).get("server", {}).get("enabled") else "",
             "feeds_url_local": fs.base_url(local=True) if fs and fs.httpd else "",
-            "paused_computers": sorted(w.paused_computers()) if w.cfg else [],
+            # cached, never read here: opening the database can wait on the startup check,
+            # and this status is the ping the tray uses to tell the engine is up
+            "paused_computers": sorted(getattr(w, "_paused_computers", None) or []),
             "activity": snap,
             "notes": [n for n in list(self.notes) if n["id"] > since],
         })

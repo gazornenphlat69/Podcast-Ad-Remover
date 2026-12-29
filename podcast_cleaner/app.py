@@ -93,6 +93,8 @@ class Worker(threading.Thread):
         self._force_feeds = False        # Check now: ignore learned release times once
         self._refresh_now = False        # episodes picked while busy: let the running check pick them up
         self._last_feed_check: float | None = None
+        self._paused_computers: set[str] = set()   # cached for /api/status: reading it opens the database,
+        # which must never block the status ping the tray uses to tell the engine is up
 
     # --- status/notify helpers ---
     def set_status(self, text: str, state: str | None = None) -> None:
@@ -156,6 +158,7 @@ class Worker(threading.Thread):
             return
         from .state import PausedComputers
         PausedComputers(self.cfg["output_dir"]).set(url, paused)
+        self.paused_computers()          # refresh the status cache
         log.info("%s %s", "Paused" if paused else "Resumed", url)
         self.on_change()
 
@@ -163,7 +166,8 @@ class Worker(threading.Thread):
         if not self.cfg:
             return set()
         from .state import PausedComputers
-        return PausedComputers(self.cfg["output_dir"]).load()
+        self._paused_computers = PausedComputers(self.cfg["output_dir"]).load()
+        return self._paused_computers
 
     def set_queue_order(self, keys: list[str]) -> None:
         """Save the order you arranged Up next in; the next episode started follows it."""
@@ -562,6 +566,7 @@ def run_engine(cfg_file: str | None = None, paused: bool = False, console: bool 
                 if not paused and not config_error:
                     worker.set_status("Checking the database...")
                 db.get(cfg["output_dir"])    # checks the database (and backs it up, or restores it)
+                worker.paused_computers()    # fill the status cache now the database is open
                 pipeline.clean_temp(cfg)
                 if db.STARTUP_NOTICE:
                     worker.notify(*db.STARTUP_NOTICE)
